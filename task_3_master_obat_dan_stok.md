@@ -1,7 +1,7 @@
 # Task 3: Master Data Obat (`medicines`) dan Stok Terpusat (`stocks`)
 
 > **INSTRUKSI WAJIB KEPATUHAN:**
-> Seluruh pengerjaan pada task ini—mulai dari struktur menu, fitur, alur UI/UX, arsitektur sistem, standar penulisan kode, hingga pembuatan data dummy menggunakan Seeder untuk visualisasi data—**wajib mematuhi `rule.MD`** serta **konsisten dengan pola dan konvensi kode existing** di `laravel-nicedash` tanpa membuat pola baru.
+> Seluruh pengerjaan pada task ini—mulai dari struktur menu, fitur, alur UI/UX, arsitektur sistem, standar penulisan kode, hingga pembuatan data dummy menggunakan Seeder untuk visualisasi data—**wajib mematuhi `rule.MD`, `PRD.md`**, serta **konsisten dengan pola dan konvensi kode existing** di `laravel-nicedash` tanpa membuat pola baru.
 
 ---
 
@@ -20,10 +20,10 @@ Membangun modul **Data Obat (`medicines`)** dan tabel **Stok (`stocks`)** dengan
 
 ### B. Routing, Controller & Logika Bisnis (`MedicineController`)
 - [ ] Daftarkan `Route::resource('/medicine', MedicineController::class)` (akses penuh `Superadmin`; `Admin` dapat melihat daftar & detail).
-- [ ] Saat `store` obat baru: bungkus dalam `DB::transaction(..., attempts: 3)` untuk menyimpan record `medicines` sekaligus otomatis membuat tepat satu record `stocks` (`quantity` awal = 0 atau sesuai input awal, `min_stock` sesuai input).
-- [ ] Saat `update`: perbarui data `medicines` dan `stocks.min_stock` secara konsisten (perubahan saldo `quantity` langsung tidak dilakukan sembarangan di edit master, melainkan melalui transaksi/mutasi stok).
+- [ ] Saat `store` obat baru: pembuatan `Medicine` dan `Stock` **wajib bersifat atomik dalam satu transaksi** (`DB::transaction(..., attempts: 3)`) untuk menyimpan record `medicines` sekaligus otomatis membuat tepat satu record `stocks` dengan **`quantity` awal wajib bernilai `0`** (agar konsisten dengan total `remaining_quantity` batch pada `medicine_expirations`) dan `min_stock` sesuai input form. Penambahan stok awal/batch dilakukan melalui transaksi pembelian atau penyesuaian stok.
+- [ ] Saat `update`: perbarui data `medicines` dan `stocks.min_stock` secara konsisten. **Perubahan jumlah stok (`stocks.quantity`) tidak boleh dilakukan melalui CRUD master obat** (hanya melalui transaksi pembelian, penjualan, atau penyesuaian stok).
 - [ ] Kelola upload gambar kemasan obat ke `storage/app/public/medicines` sesuai standar `rule.MD` (hapus gambar lama saat update berhasil, hapus *orphan file* saat gagal).
-- [ ] Proteksi `destroy`: tolak penghapusan obat jika sudah memiliki riwayat pembelian, penjualan, atau mutasi stok.
+- [ ] Proteksi `destroy`: **tolak penghapusan obat** jika memiliki riwayat pembelian (`purchase_items`), riwayat penjualan (`sale_items`), batch kedaluwarsa (`medicine_expirations`), atau mutasi stok (`stock_mutations`).
 
 ### C. Views & Navigasi Sidebar
 - [ ] Buat `resources/views/medicine/{index,create,edit,show}.blade.php` sesuai `rule.MD`.
@@ -34,9 +34,11 @@ Membangun modul **Data Obat (`medicines`)** dan tabel **Stok (`stocks`)** dengan
 - [ ] Tambahkan menu **Data Obat** di bawah grup **Master Data** pada sidebar `layouts/app.blade.php`.
 
 ### D. Data Dummy Seeder
-- [ ] Buat `MedicineSeeder` yang membuat minimal 10–15 data obat realistis beserta record `stocks` terkait (termasuk variasi obat dengan stok aman dan stok di bawah minimum untuk visualisasi awal) dan daftarkan ke `DatabaseSeeder`.
+- [ ] Buat `MedicineSeeder` yang membuat minimal 10–15 data obat realistis beserta record `stocks` terkait dengan **`quantity = 0`** dan variasi `min_stock` (pengisian saldo stok & batch dilakukan melalui `PurchaseSeeder` / penyesuaian stok agar selalu sinkron dengan `medicine_expirations`), lalu daftarkan ke `DatabaseSeeder`.
 
 ## 4. Kriteria Penerimaan (Acceptance Criteria)
-1. Tabel `medicines` tidak memiliki kolom `stock` dan `min_stock`; setiap record `medicines` memiliki tepat satu record `stocks` dengan `medicine_id` unik.
-2. Upload gambar, modal detail `#detailModal`, konfirmasi hapus `#deleteModal`, dan validasi Parsley.js + server-side Bahasa Indonesia berjalan sesuai `rule.MD`.
-3. Badge status stok tampil akurat sesuai perbandingan `stocks.quantity` dan `stocks.min_stock`.
+1. Tabel `medicines` tidak memiliki kolom `stock` dan `min_stock`; setiap record `medicines` memiliki tepat satu record `stocks` dengan `medicine_id` unik, `quantity` awal bernilai `0` saat obat baru dibuat, dan keduanya dibuat secara atomik dalam satu transaksi.
+2. Jumlah stok (`stocks.quantity`) tidak dapat diubah melalui form edit master obat.
+3. Penghapusan obat ditolak apabila obat sudah memiliki riwayat `purchase_items`, `sale_items`, `medicine_expirations`, atau `stock_mutations`.
+4. Upload gambar, modal detail `#detailModal`, konfirmasi hapus `#deleteModal`, dan validasi Parsley.js + server-side Bahasa Indonesia berjalan sesuai `rule.MD`.
+5. Badge status stok tampil akurat sesuai perbandingan `stocks.quantity` dan `stocks.min_stock`.

@@ -1,7 +1,7 @@
 # Task 6: Pengelolaan Mutasi Stok dan Pemantauan Kedaluwarsa / Stok Minimum
 
 > **INSTRUKSI WAJIB KEPATUHAN:**
-> Seluruh pengerjaan pada task ini—mulai dari struktur menu, fitur, alur UI/UX, arsitektur sistem, standar penulisan kode, hingga pembuatan data dummy menggunakan Seeder untuk visualisasi data—**wajib mematuhi `rule.MD`** serta **konsisten dengan pola dan konvensi kode existing** di `laravel-nicedash` tanpa membuat pola baru.
+> Seluruh pengerjaan pada task ini—mulai dari struktur menu, fitur, alur UI/UX, arsitektur sistem, standar penulisan kode, hingga pembuatan data dummy menggunakan Seeder untuk visualisasi data—**wajib mematuhi `rule.MD`, `PRD.md`**, serta **konsisten dengan pola dan konvensi kode existing** di `laravel-nicedash` tanpa membuat pola baru.
 
 ---
 
@@ -18,9 +18,14 @@ Membangun modul **Riwayat Mutasi & Penyesuaian Stok (`stock_mutations`)** serta 
   - `index` & `show`: dapat diakses `Superadmin` dan `Admin` untuk melihat riwayat audit pergerakan stok (`in`, `out`, `adjustment`).
   - `create` & `store` (Penyesuaian Stok / *Stock Opname*): khusus `role:Superadmin`.
 - [ ] Implementasikan logika penyesuaian stok di dalam `DB::transaction(..., attempts: 3)`:
-  - Penyesuaian tambah: menambah `stocks.quantity` dan membuat/menambah batch pada `medicine_expirations` (`purchase_item_id = null`, `status = 'active'`).
-  - Penyesuaian kurang (obat rusak/hilang/pemusnahan kedaluwarsa): mengurangi `stocks.quantity` dan `medicine_expirations.remaining_quantity` (pada batch yang dipilih) dengan pembaruan bersyarat atomik (`WHERE ... >= ?`).
-  - Wajib mencatat `stock_before`, `stock_after`, `user_id`, dan `notes` (alasan penyesuaian wajib diisi) ke `stock_mutations`.
+  - **Penyesuaian Tambah**: wajib menyertakan input **`batch_number` (nomor batch)**, **`expired_date` (tanggal kedaluwarsa)**, **`quantity` (jumlah)**, dan `notes` (catatan/alasan)—tanpa perlu input harga pokok:
+    - Penggabungan hanya boleh dilakukan ke batch `active` dengan kombinasi `(medicine_id, batch_number, expired_date)` yang sama **serta `purchase_item_id = null`** (agar stok hasil penyesuaian manual tidak tercampur dengan batch yang berasal dari transaksi pembelian); jika ditemukan, tambahkan `quantity` ke batch tersebut (`initial_quantity` dan `remaining_quantity` bertambah sebesar `quantity`).
+    - Jika batch yang cocok berasal dari transaksi pembelian (`purchase_item_id` terisi / tidak `null`) **atau** belum ada batch yang cocok sama sekali, buat record batch baru pada `medicine_expirations` dengan `purchase_item_id = null`, `status = 'active'`, `initial_quantity = quantity`, dan `remaining_quantity = quantity`.
+    - Dengan pemisahan ini, pembatalan pembelian tetap hanya memengaruhi batch yang berasal dari `purchase_items` terkait (`purchase_item_id` terisi).
+    - Tambahkan `stocks.quantity` sebesar `quantity`.
+  - **Penyesuaian Kurang** (obat rusak/hilang/pemusnahan kedaluwarsa): wajib memvalidasi bahwa batch yang dipilih benar milik obat terkait (`medicine_expiration.medicine_id === medicine_id`), berstatus `active`, dan memiliki `remaining_quantity >= quantity`; mengurangi `stocks.quantity` dan `medicine_expirations.remaining_quantity` dengan pembaruan bersyarat atomik (`WHERE ... >= ?`).
+  - **Konsistensi Total Stok**: pastikan `stocks.quantity` selalu konsisten dengan total `remaining_quantity` seluruh batch `active` milik obat tersebut di `medicine_expirations`.
+  - **Pertahankan Audit `stock_mutations`**: setiap penyesuaian wajib mencatat `stock_before`, `stock_after`, `user_id`, dan `notes` tanpa pernah menghapus riwayat mutasi sebelumnya.
 - [ ] Buat view `resources/views/stock_mutation/{index,create,show}.blade.php` sesuai `rule.MD`.
 
 ### B. Modul Pemantauan Kedaluwarsa & Stok Minimum (`InventoryAlertController`)
@@ -36,5 +41,5 @@ Membangun modul **Riwayat Mutasi & Penyesuaian Stok (`stock_mutations`)** serta 
 
 ## 4. Kriteria Penerimaan (Acceptance Criteria)
 1. Riwayat mutasi stok menampilkan seluruh pergerakan dari pembelian, penjualan, pembatalan, dan penyesuaian secara kronologis.
-2. Penyesuaian stok hanya bisa dilakukan oleh `Superadmin` (`Admin` ditolak `403`), wajib menyertakan alasan, dan memperbarui `stocks` serta `medicine_expirations` secara konsisten.
+2. Penyesuaian stok hanya bisa dilakukan oleh `Superadmin` (`Admin` ditolak `403`), wajib menyertakan alasan, mewajibkan `batch_number`/`expired_date`/`quantity` untuk penyesuaian tambah (hanya menggabungkan ke batch `active` dengan `(medicine_id, batch_number, expired_date)` yang sama dan `purchase_item_id = null`, atau membuat batch baru dengan `purchase_item_id = null` jika belum ada / batch yang cocok berasal dari pembelian, serta memperbarui `initial_quantity` dan `remaining_quantity` dengan benar), memvalidasi kepemilikan batch & `remaining_quantity` untuk penyesuaian kurang, menjaga `stocks.quantity` selalu konsisten dengan total `remaining_quantity` seluruh batch aktif, dan mencatat seluruh perubahan ke `stock_mutations`.
 3. Halaman `/inventory/alerts` menampilkan daftar obat stok minimum dan batch kedaluwarsa/mendekati kedaluwarsa secara akurat sesuai filter periode.

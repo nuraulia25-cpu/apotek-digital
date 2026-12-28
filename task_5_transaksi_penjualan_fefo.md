@@ -1,7 +1,7 @@
 # Task 5: Transaksi Penjualan (`sales`, `sale_items`, `sale_item_batches`) dengan Prinsip FEFO
 
 > **INSTRUKSI WAJIB KEPATUHAN:**
-> Seluruh pengerjaan pada task ini—mulai dari struktur menu, fitur, alur UI/UX, arsitektur sistem, standar penulisan kode, hingga pembuatan data dummy menggunakan Seeder untuk visualisasi data—**wajib mematuhi `rule.MD`** serta **konsisten dengan pola dan konvensi kode existing** di `laravel-nicedash` tanpa membuat pola baru.
+> Seluruh pengerjaan pada task ini—mulai dari struktur menu, fitur, alur UI/UX, arsitektur sistem, standar penulisan kode, hingga pembuatan data dummy menggunakan Seeder untuk visualisasi data—**wajib mematuhi `rule.MD`, `PRD.md`**, serta **konsisten dengan pola dan konvensi kode existing** di `laravel-nicedash` tanpa membuat pola baru.
 
 ---
 
@@ -25,11 +25,13 @@ Membangun modul transaksi **Penjualan Obat / Kasir (`sales`, `sale_items`)** bes
   - Validasi ulang stok di dalam transaksi: `stocks.quantity >= quantity` dan total `medicine_expirations.remaining_quantity` (untuk `status = 'active'` dan `expired_date >= today()`) `>= quantity`.
   - Hitung ulang `subtotal`, `total_amount`, dan `change_amount` di server (validasi `paid_amount >= total_amount`).
   - Simpan `sales` (`transaction_status = 'active'`) dan `sale_items`.
-  - **Alokasi FEFO**: Ambil batch aktif belum kedaluwarsa urut `expired_date ASC, id ASC`. Kurangi `remaining_quantity` secara bersyarat atomik (`WHERE id = ? AND status = 'active' AND remaining_quantity >= ?`) dan simpan rincian ke `sale_item_batches`.
+  - **Alokasi FEFO**: Ambil batch aktif (`status = 'active'`) yang belum kedaluwarsa (`expired_date >= today()`) urut `expired_date ASC, id ASC`—**pastikan batch yang sudah kedaluwarsa (`expired_date < today()`) atau berstatus `cancelled` tidak dapat digunakan untuk penjualan baru**. Kurangi `remaining_quantity` secara bersyarat atomik (`WHERE id = ? AND status = 'active' AND remaining_quantity >= ?`) dan simpan rincian ke `sale_item_batches`.
   - Kurangi `stocks.quantity` secara bersyarat atomik (`WHERE id = ? AND quantity >= ?`), cek *affected rows*.
   - Catat ke `stock_mutations` (`type = 'out'`, `reference_type = 'sale'`, `reference_id = sale.id`).
 - [ ] Pada pembatalan penjualan (khusus `Superadmin`, bukan *hard delete*):
   - Wajib isi `cancellation_reason`, dijalankan di dalam `DB::transaction(..., attempts: 3)`.
+  - **Tolak pembatalan** apabila `sales.transaction_status` sudah berstatus `cancelled`.
+  - Validasi ulang di dalam transaksi: pastikan `sales.transaction_status === 'active'` dan seluruh alokasi `sale_item_batches` terkait tersedia/valid sebelum pembalikan dieksekusi.
   - Kembalikan `medicine_expirations.remaining_quantity` **tepat ke batch asal** berdasarkan `sale_item_batches` (bukan ke batch lain).
   - Tambah kembali `stocks.quantity`.
   - **Jangan hapus** `stock_mutations` maupun `sale_item_batches`; tambahkan entri mutasi pembalikan (`reference_type = 'sale_cancellation'`, `reference_id = sale.id`).
@@ -43,5 +45,5 @@ Membangun modul transaksi **Penjualan Obat / Kasir (`sales`, `sale_items`)** bes
 ## 4. Kriteria Penerimaan (Acceptance Criteria)
 1. Penjualan memotong batch dengan `expired_date` terdekat terlebih dahulu (FEFO), melewati batch kedaluwarsa/cancelled, dan mencatat alokasi per batch di `sale_item_batches`.
 2. Tidak ada alokasi ganda `(sale_item_id, medicine_expiration_id)` di `sale_item_batches`.
-3. Pembatalan penjualan mengembalikan stok tepat ke batch asal sesuai `sale_item_batches`, mengisi `cancelled_at`/`cancelled_by`/`cancellation_reason`, dan menambah mutasi pembalikan tanpa menghapus riwayat `stock_mutations`.
+3. Pembatalan penjualan yang sudah berstatus `cancelled` ditolak; pembatalan penjualan aktif memvalidasi `sale_item_batches`, mengembalikan stok tepat ke batch asal, mengisi `cancelled_at`/`cancelled_by`/`cancellation_reason`, dan menambah mutasi pembalikan tanpa menghapus riwayat `stock_mutations`.
 4. Transaksi bersamaan di SQLite tidak pernah menghasilkan stok negatif.
