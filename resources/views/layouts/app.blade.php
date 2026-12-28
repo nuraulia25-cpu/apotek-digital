@@ -162,6 +162,30 @@
                             </a>
                         </li>
                         <li>
+                            <a href="{{ route('category.index') }}"
+                                class="nav-link-item {{ request()->routeIs('category.*') ? 'active' : '' }}"
+                                data-nav="Kategori Obat">
+                                <i class="fa-solid fa-tags"></i>
+                                <span>Kategori Obat</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('supplier.index') }}"
+                                class="nav-link-item {{ request()->routeIs('supplier.*') ? 'active' : '' }}"
+                                data-nav="Data Supplier">
+                                <i class="fa-solid fa-truck-field"></i>
+                                <span>Data Supplier</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('customer.index') }}"
+                                class="nav-link-item {{ request()->routeIs('customer.*') ? 'active' : '' }}"
+                                data-nav="Data Pelanggan">
+                                <i class="fa-solid fa-users"></i>
+                                <span>Data Pelanggan</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="{{ route('setting.index') }}"
                                 class="nav-link-item {{ request()->routeIs('setting.*') ? 'active' : '' }}"
                                 data-nav="Setting">

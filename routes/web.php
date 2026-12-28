@@ -1,8 +1,11 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -20,7 +23,13 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('role:Superadmin')->group(function () {
         Route::resource('/user', UserController::class);
+        Route::resource('/category', CategoryController::class)->except(['index', 'show']);
+        Route::resource('/supplier', SupplierController::class)->except(['index', 'show']);
     });
+
+    Route::resource('/category', CategoryController::class)->only(['index', 'show']);
+    Route::resource('/supplier', SupplierController::class)->only(['index', 'show']);
+    Route::resource('/customer', CustomerController::class);
 
     Route::get('/setting', [SettingController::class, 'index'])->name('setting.index');
     Route::put('/setting', [SettingController::class, 'update'])->name('setting.update');
