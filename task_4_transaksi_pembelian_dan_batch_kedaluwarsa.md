@@ -1,7 +1,7 @@
 # Task 4: Transaksi Pembelian (`purchases`, `purchase_items`) & Pencatatan Batch (`medicine_expirations`)
 
 > **INSTRUKSI WAJIB KEPATUHAN:**
-> Seluruh pengerjaan pada task ini—mulai dari struktur menu, fitur, alur UI/UX, arsitektur sistem, standar penulisan kode, hingga pembuatan data dummy menggunakan Seeder untuk visualisasi data—**wajib mematuhi `rule.MD`** serta **konsisten dengan pola dan konvensi kode existing** di `laravel-nicedash` tanpa membuat pola baru.
+> Seluruh pengerjaan pada task ini—mulai dari struktur menu, fitur, alur UI/UX, arsitektur sistem, standar penulisan kode, hingga pembuatan data dummy menggunakan Seeder untuk visualisasi data—**wajib mematuhi `rule.MD`, `PRD.md`**, serta **konsisten dengan pola dan konvensi kode existing** di `laravel-nicedash` tanpa membuat pola baru.
 
 ---
 
@@ -22,21 +22,25 @@ Membangun modul transaksi **Pembelian Obat dari Supplier (`purchases` & `purchas
 
 ### B. Controller & Logika Transaksi (`PurchaseController`)
 - [ ] Daftarkan route pembelian di `routes/web.php` (akses buat & lihat untuk `Superadmin` dan `Admin`; pembatalan khusus `Superadmin`).
-- [ ] Pada `store`: jalankan dalam `DB::transaction(..., attempts: 3)` untuk menyimpan `purchases` (`transaction_status = 'active'`), `purchase_items`, membuat 1 baris batch pada `medicine_expirations` (`status = 'active'`, `remaining_quantity = quantity`, `purchase_item_id` terisi), menambah `stocks.quantity`, dan mencatat `stock_mutations` (`type = 'in'`).
-- [ ] Pada pembatalan transaksi (bukan *hard delete*):
+- [ ] Pada `store`:
+  - Validasi setiap item pembelian wajib memiliki `batch_number` (`required`, `string`, `max:255`) dan `expired_date` (`required`, `date`, `after:purchase_date`) sehingga **tanggal kedaluwarsa wajib lebih besar dari tanggal pembelian** (`expired_date > purchase_date`), dengan pesan error Bahasa Indonesia.
+  - Jalankan dalam `DB::transaction(..., attempts: 3)` untuk menyimpan `purchases` (`transaction_status = 'active'`), `purchase_items`, membuat **tepat satu** record batch pada `medicine_expirations` yang terhubung melalui `purchase_item_id` (`status = 'active'`, `initial_quantity = quantity`, `remaining_quantity = quantity`), menambah `stocks.quantity`, dan mencatat `stock_mutations` (`type = 'in'`).
+- [ ] Pada pembatalan transaksi (bukan *hard delete*, mengikuti mekanisme transaksi SQLite di `PRD.md`):
   - Wajib input `cancellation_reason`, hanya untuk `Superadmin`.
-  - Validasi ulang di dalam `DB::transaction(..., attempts: 3)`: seluruh batch `medicine_expirations` milik transaksi masih `status = 'active'` dan `remaining_quantity == initial_quantity`.
-  - Pertahankan record `medicine_expirations` dengan mengubah `status = 'cancelled'` dan `remaining_quantity = 0`.
-  - Kurangi `stocks.quantity` secara atomik bersyarat (`WHERE quantity >= ?`).
-  - **Jangan hapus** `stock_mutations` lama; tambahkan entri mutasi pembalikan (`reference_type = 'purchase_cancellation'`, `reference_id = purchase.id`).
-  - Ubah `purchases.transaction_status = 'cancelled'`, isi `cancelled_at`, `cancelled_by`, dan `cancellation_reason`.
+  - **Tolak pembatalan** apabila `purchases.transaction_status` sudah berstatus `cancelled`.
+  - Seluruh proses pembatalan pembelian **wajib dijalankan dalam satu `DB::transaction(..., attempts: 3)`**, meliputi validasi ulang batch, perubahan status batch, pengurangan stok, pencatatan mutasi pembalikan, dan pembaruan status pembelian. Apabila salah satu proses gagal, seluruh perubahan **wajib dibatalkan melalui mekanisme rollback** agar jumlah stok dan riwayat transaksi tetap konsisten:
+    - Validasi ulang di dalam transaksi: verifikasi jumlah (`remaining_quantity == initial_quantity`) dan status (`status === 'active'`) seluruh batch `medicine_expirations` yang terhubung dengan `purchase_items` transaksi tersebut sebelum pembatalan dieksekusi.
+    - Pertahankan seluruh riwayat batch: record `medicine_expirations` tidak dihapus, melainkan diubah menjadi `status = 'cancelled'` dan `remaining_quantity = 0`.
+    - Kurangi `stocks.quantity` secara bersyarat atomik (`WHERE id = ? AND quantity >= ?` dengan pengecekan *affected rows*).
+    - **Pertahankan seluruh riwayat `stock_mutations`**: jangan hapus mutasi lama; tambahkan entri mutasi pembalikan (`reference_type = 'purchase_cancellation'`, `reference_id = purchase.id`).
+    - Ubah `purchases.transaction_status = 'cancelled'`, isi `cancelled_at`, `cancelled_by`, dan `cancellation_reason`.
 
 ### C. Views, Navigasi & Seeder
-- [ ] Buat view `resources/views/purchase/{index,create,show}.blade.php` (form multi-item dinamis dengan Select2, badge status pembayaran & status transaksi, serta aksi pembatalan dengan alasan).
+- [ ] Buat view `resources/views/purchase/{index,create,show}.blade.php` (form multi-item dinamis dengan Select2 di mana **setiap baris item wajib memiliki input `batch_number` dan `expired_date`**, badge status pembayaran & status transaksi, serta aksi pembatalan dengan alasan).
 - [ ] Tambahkan menu **Pembelian Obat** di bawah grup **Transaksi** pada sidebar `layouts/app.blade.php`.
 - [ ] Buat `PurchaseSeeder` berisi minimal 5 transaksi pembelian dummy (termasuk variasi batch kedaluwarsa dekat dan jauh agar konsisten mengisi `stocks`, `medicine_expirations`, dan `stock_mutations`) serta daftarkan ke `DatabaseSeeder`.
 
 ## 4. Kriteria Penerimaan (Acceptance Criteria)
-1. Setiap item pembelian menghasilkan tepat satu batch di `medicine_expirations` dengan `purchase_item_id` unik, menambah `stocks.quantity`, dan mencatat `stock_mutations`.
-2. Transaksi pembelian yang sudah memengaruhi stok tidak dapat dihapus langsung; pembatalan mengubah `transaction_status = 'cancelled'`, mempertahankan riwayat batch (`status = 'cancelled'`, `remaining_quantity = 0`), dan menambah mutasi pembalikan.
-3. Pembatalan ditolak jika sebagian stok dari batch pembelian tersebut sudah terjual.
+1. Setiap baris item pada form pembelian memiliki input `batch_number` dan `expired_date`, tervalidasi dengan aturan `expired_date > purchase_date`, menghasilkan **tepat satu** record batch di `medicine_expirations` yang terhubung melalui `purchase_item_id` unik, menambah `stocks.quantity`, dan mencatat `stock_mutations`.
+2. Transaksi pembelian yang sudah memengaruhi stok tidak dapat dihapus langsung; seluruh proses pembatalan berjalan atomik dalam satu `DB::transaction(..., attempts: 3)` (validasi batch, perubahan status batch menjadi `cancelled` & `remaining_quantity = 0`, pengurangan stok, pencatatan mutasi pembalikan tanpa menghapus `stock_mutations`, dan pembaruan `transaction_status = 'cancelled'`) dan melakukan **rollback penuh** apabila ada satu langkah yang gagal sehingga stok dan riwayat transaksi tetap konsisten.
+3. Pembatalan pembelian yang sudah berstatus `cancelled` ditolak, dan pembatalan ditolak jika ada batch terkait yang sudah terpakai (`remaining_quantity < initial_quantity`) atau tidak berstatus `active`.
