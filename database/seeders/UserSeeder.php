@@ -12,16 +12,42 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
-        User::factory()->create([
-            'name' => 'Superadmin',
-            'email' => 'superadmin@gmail.com',
-            'role' => 'Superadmin',
-        ]);
+        $users = [
+            [
+                'name' => 'Superadmin',
+                'email' => 'superadmin@gmail.com',
+                'password' => '123',
+                'role' => 'Superadmin',
+                'email_verified_at' => now(),
+            ],
+            [
+                'name' => 'Apoteker Penanggung Jawab',
+                'email' => 'apoteker@apotekdigital.id',
+                'password' => '123',
+                'role' => 'Superadmin',
+                'email_verified_at' => now(),
+            ],
+            [
+                'name' => 'Admin',
+                'email' => 'admin@gmail.com',
+                'password' => '123',
+                'role' => 'Admin',
+                'email_verified_at' => now(),
+            ],
+            [
+                'name' => 'Kasir Apotek',
+                'email' => 'kasir@apotekdigital.id',
+                'password' => '123',
+                'role' => 'Admin',
+                'email_verified_at' => now(),
+            ],
+        ];
 
-        User::factory()->create([
-            'name' => 'Admin',
-            'email' => 'admin@gmail.com',
-            'role' => 'Admin',
-        ]);
+        foreach ($users as $userData) {
+            User::updateOrCreate(
+                ['email' => $userData['email']],
+                $userData
+            );
+        }
     }
 }

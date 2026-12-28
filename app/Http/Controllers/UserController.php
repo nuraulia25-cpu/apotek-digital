@@ -132,6 +132,15 @@ class UserController extends Controller
             'avatar.max' => 'Ukuran avatar maksimal 1MB.',
         ]);
 
+        if ($user->role === 'Superadmin' && $validated['role'] !== 'Superadmin') {
+            if (User::where('role', 'Superadmin')->count() <= 1) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['role' => 'Superadmin terakhir tidak dapat diturunkan rolenya menjadi Admin.'])
+                    ->with('error', 'Superadmin terakhir tidak dapat diturunkan rolenya menjadi Admin.');
+            }
+        }
+
         try {
             if (empty($validated['password'])) {
                 unset($validated['password']);
@@ -168,6 +177,14 @@ class UserController extends Controller
      */
     public function destroy(User $user)
     {
+        if ($user->id === auth()->id()) {
+            return back()->with('error', 'Anda tidak dapat menghapus akun yang sedang digunakan.');
+        }
+
+        if ($user->role === 'Superadmin' && User::where('role', 'Superadmin')->count() <= 1) {
+            return back()->with('error', 'Superadmin terakhir tidak dapat dihapus.');
+        }
+
         try {
             $avatar = $user->avatar;
 

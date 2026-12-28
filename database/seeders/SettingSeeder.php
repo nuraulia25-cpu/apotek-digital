@@ -15,10 +15,10 @@ class SettingSeeder extends Seeder
         Setting::updateOrCreate(
             ['id' => 1],
             [
-                'app_name' => 'NiceDash',
-                'copyright' => '© 2026 NiceDash. All rights reserved.',
-                'keywords' => 'NiceDash, dashboard, analytics, admin panel, statistik, laporan bisnis, bootstrap 5',
-                'description' => 'NiceDash Analytics Dashboard untuk memantau statistik kunjungan, pendapatan, konversi, dan performa bisnis secara real-time.',
+                'app_name' => 'Apotek Digital',
+                'copyright' => '© 2026 Apotek Digital. All rights reserved.',
+                'keywords' => 'Apotek Digital, manajemen apotek, stok obat, FEFO, penjualan, pembelian, laravel 13',
+                'description' => 'Apotek Digital — Sistem manajemen apotek terintegrasi untuk pengelolaan obat, stok, pembelian, penjualan FEFO, dan pemantauan kedaluwarsa.',
                 'logo' => null,
             ]
         );

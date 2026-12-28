@@ -106,7 +106,7 @@
                     <div class="d-flex align-items-baseline gap-2">
                         <span class="metric-value-md">{{ number_format($superadminCount) }}</span>
                     </div>
-                    <div class="text-muted-soft small mt-1">Pengguna dengan role Superadmin</div>
+                    <div class="text-muted-soft small mt-1">Apoteker Penanggung Jawab (Superadmin)</div>
                 </div>
             </div>
 
@@ -121,7 +121,7 @@
                     <div class="d-flex align-items-baseline gap-2">
                         <span class="metric-value-md">{{ number_format($adminCount) }}</span>
                     </div>
-                    <div class="text-muted-soft small mt-1">Pengguna dengan role Admin</div>
+                    <div class="text-muted-soft small mt-1">Kasir / Staf Gudang (Admin)</div>
                 </div>
             </div>
         </div>

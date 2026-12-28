@@ -91,8 +91,8 @@
                     <select class="form-select @error('role') is-invalid @enderror" id="inputRole" name="role"
                         required data-parsley-required-message="Role wajib dipilih.">
                         <option value="">-- Pilih Role --</option>
-                        <option value="Superadmin" @selected(old('role', $user->role) == 'Superadmin')>Superadmin</option>
-                        <option value="Admin" @selected(old('role', $user->role) == 'Admin')>Admin</option>
+                        <option value="Superadmin" @selected(old('role', $user->role) == 'Superadmin')>Superadmin (Apoteker Penanggung Jawab)</option>
+                        <option value="Admin" @selected(old('role', $user->role) == 'Admin')>Admin (Kasir / Staf Gudang)</option>
                     </select>
                     @error('role')
                         <div class="invalid-feedback">{{ $message }}</div>
